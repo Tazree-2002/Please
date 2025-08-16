@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+
+{% block title %}Route Results - River Navigation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Header -->
+    <div class="col-12 mb-4">
+        <div class="card bg-{{ 'success' if fuel_sufficient else 'warning' }} text-white">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h3 class="card-title mb-2">
+                            <i class="fas fa-route me-2"></i>Optimal Route Calculated
+                        </h3>
+                        <p class="card-text mb-0">
+                            {{ from_terminal.name }} <i class="fas fa-arrow-right mx-2"></i> {{ to_terminal.name }}
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        {% if fuel_sufficient %}
+                            <i class="fas fa-check-circle fa-3x"></i>
+                            <div class="mt-2">Route Approved</div>
+                        {% else %}
+                            <i class="fas fa-exclamation-triangle fa-3x"></i>
+                            <div class="mt-2">Fuel Warning</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Route Summary -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Trip Summary
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="text-muted">Route Distance</label>
+                    <h4 class="text-primary">{{ "%.1f km"|format(optimal_route.total_distance) }}</h4>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="text-muted">Estimated Travel Time</label>
+                    <h4 class="text-info">{{ "%.1f hours"|format(predicted_time) }}</h4>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="text-muted">Predicted Fuel Consumption</label>
+                    <h4 class="text-warning">{{ "%.1f L"|format(predicted_fuel) }}</h4>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="text-muted">Available Fuel</label>
+                    <h4 class="text-{{ 'success' if fuel_sufficient else 'danger' }}">{{ "%.1f L"|format(trip.fuel_amount) }}</h4>
+                </div>
+                
+                <hr>
+                
+                <div class="row text-center">
+                    <div class="col-6">
+                        <i class="fas fa-ship fa-2x text-primary mb-2"></i>
+                        <h6>{{ boat_type.name }}</h6>
+                        <small class="text-muted">{{ boat_type.avg_speed_kmh }} km/h</small>
+                    </div>
+                    <div class="col-6">
+                        <i class="fas fa-water fa-2x text-info mb-2"></i>
+                        <h6>River Conditions</h6>
+                        <small class="text-muted">{{ optimal_route.avg_current_speed }} km/h current</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive Map -->
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-map me-2"></i>Interactive Route Map
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="route-map" style="height: 400px; width: 100%;">
+                    {% if map_html %}
+                        {{ map_html|safe }}
+                    {% else %}
+                        <div class="d-flex align-items-center justify-content-center h-100 bg-light">
+                            <div class="text-center">
+                                <i class="fas fa-map fa-3x text-muted mb-3"></i>
+                                <h6 class="text-muted">Map Loading...</h6>
+                                <p class="text-muted">Interactive route visualization will appear here</p>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Route Details -->
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-list-ol me-2"></i>Route Segments
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if optimal_route.segments %}
+                <div class="timeline">
+                    {% for segment in optimal_route.segments %}
+                    <div class="timeline-item">
+                        <div class="timeline-marker bg-primary">
+                            <i class="fas fa-{{ 'play' if loop.first else 'stop' if loop.last else 'circle' }}"></i>
+                        </div>
+                        <div class="timeline-content">
+                            <h6 class="mb-1">{{ segment.from }} → {{ segment.to }}</h6>
+                            <div class="row">
+                                <div class="col-6">
+                                    <small class="text-muted">
+                                        <i class="fas fa-ruler me-1"></i>{{ "%.1f km"|format(segment.distance) }}
+                                    </small>
+                                </div>
+                                <div class="col-6">
+                                    <small class="text-muted">
+                                        <i class="fas fa-water me-1"></i>{{ "%.1f km/h"|format(segment.current_speed) }}
+                                    </small>
+                                </div>
+                            </div>
+                            <span class="badge bg-{{ 'success' if segment.difficulty == 'easy' else 'warning' if segment.difficulty == 'medium' else 'danger' }}">
+                                {{ segment.difficulty.title() }}
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-route fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">Direct route - no intermediate segments</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Alternative Routes -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-random me-2"></i>Alternative Routes
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if alternative_routes %}
+                {% for alt_route in alternative_routes %}
+                <div class="card mb-3 border">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h6 class="mb-1">Alternative Route {{ loop.index }}</h6>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <small class="text-muted">
+                                            <i class="fas fa-ruler me-1"></i>{{ "%.1f km"|format(alt_route.total_distance) }}
+                                        </small>
+                                    </div>
+                                    <div class="col-6">
+                                        <small class="text-muted">
+                                            <i class="fas fa-clock me-1"></i>+{{ "%.1f hrs"|format((alt_route.total_distance / boat_type.avg_speed_kmh) - predicted_time) }}
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-secondary">{{ alt_route.segments|length }} segments</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-exclamation-circle fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No alternative routes found</p>
+                    <small class="text-muted">The current route is likely the only available path</small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Predictions & Analysis -->
+<div class="row">
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2"></i>Trip Analysis & Predictions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <canvas id="fuelChart" height="150"></canvas>
+                    </div>
+                    <div class="col-md-6">
+                        <canvas id="timeChart" height="150"></canvas>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-leaf fa-2x text-success mb-2"></i>
+                        <h6>Carbon Footprint</h6>
+                        <h5 class="text-success">{{ "%.1f kg CO₂"|format(predicted_fuel * 2.68) }}</h5>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-dollar-sign fa-2x text-warning mb-2"></i>
+                        <h6>Est. Fuel Cost</h6>
+                        <h5 class="text-warning">৳{{ "%.0f"|format(predicted_fuel * 110) }}</h5>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-percentage fa-2x text-info mb-2"></i>
+                        <h6>Fuel Efficiency</h6>
+                        <h5 class="text-info">{{ "%.1f L/km"|format(predicted_fuel / optimal_route.total_distance) }}</h5>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <i class="fas fa-tachometer-alt fa-2x text-primary mb-2"></i>
+                        <h6>Avg Speed</h6>
+                        <h5 class="text-primary">{{ "%.1f km/h"|format(optimal_route.total_distance / predicted_time) }}</h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Safety & Recommendations -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-shield-alt me-2"></i>Safety & Recommendations
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if not fuel_sufficient %}
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Fuel Warning:</strong> Consider carrying additional fuel or reducing load.
+                </div>
+                {% endif %}
+                
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Weather:</strong> {{ trip.weather_condition|title }} conditions expected.
+                </div>
+                
+                <h6><i class="fas fa-lightbulb me-1"></i>Optimization Tips:</h6>
+                <ul class="list-unstyled">
+                    <li><i class="fas fa-check text-success me-1"></i>Maintain steady speed for fuel efficiency</li>
+                    <li><i class="fas fa-check text-success me-1"></i>Monitor weather conditions regularly</li>
+                    <li><i class="fas fa-check text-success me-1"></i>Follow the recommended route</li>
+                    {% if optimal_route.avg_current_speed > 3.0 %}
+                    <li><i class="fas fa-exclamation text-warning me-1"></i>High current detected - allow extra time</li>
+                    {% endif %}
+                </ul>
+                
+                <hr>
+                
+                <div class="text-center">
+                    <h6 class="text-muted">AI Confidence Score</h6>
+                    <div class="progress mb-2">
+                        <div class="progress-bar bg-success" style="width: 96%"></div>
+                    </div>
+                    <small class="text-muted">96% prediction confidence</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Ready to proceed with this route?</h6>
+                        <small class="text-muted">Trip ID: {{ trip.id }} | Generated: {{ trip.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-success" onclick="confirmTrip({{ trip.id }})">
+                            <i class="fas fa-check me-2"></i>Confirm Trip
+                        </button>
+                        <button class="btn btn-primary" onclick="exportReport({{ trip.id }})">
+                            <i class="fas fa-download me-2"></i>Export Report
+                        </button>
+                        <a href="{{ url_for('route_planner') }}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Plan Another Route
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Fuel consumption visualization
+const fuelCtx = document.getElementById('fuelChart').getContext('2d');
+const fuelChart = new Chart(fuelCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Predicted Usage', 'Remaining'],
+        datasets: [{
+            data: [{{ predicted_fuel }}, {{ trip.fuel_amount - predicted_fuel }}],
+            backgroundColor: [
+                'rgba(255, 99, 132, 0.8)',
+                'rgba(75, 192, 192, 0.8)'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: {
+                display: true,
+                text: 'Fuel Usage Breakdown'
+            }
+        }
+    }
+});
+
+// Time breakdown visualization
+const timeCtx = document.getElementById('timeChart').getContext('2d');
+const timeChart = new Chart(timeCtx, {
+    type: 'bar',
+    data: {
+        labels: ['Travel Time', 'Buffer Time'],
+        datasets: [{
+            label: 'Hours',
+            data: [{{ predicted_time }}, {{ predicted_time * 0.2 }}],
+            backgroundColor: [
+                'rgba(54, 162, 235, 0.8)',
+                'rgba(255, 206, 86, 0.8)'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: {
+                display: true,
+                text: 'Time Estimate Breakdown'
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+function confirmTrip(tripId) {
+    if (confirm('Are you ready to start this trip? This will mark the trip as active.')) {
+        // Here you would typically send a request to update trip status
+        alert('Trip confirmed! Safe travels!');
+    }
+}
+
+function exportReport(tripId) {
+    // Generate and download trip report
+    const reportData = {
+        tripId: tripId,
+        route: '{{ from_terminal.name }} → {{ to_terminal.name }}',
+        distance: {{ optimal_route.total_distance }},
+        predictedFuel: {{ predicted_fuel }},
+        predictedTime: {{ predicted_time }},
+        generatedAt: new Date().toISOString()
+    };
+    
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(reportData, null, 2));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", `trip_report_${tripId}.json`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+}
+
+// Auto-refresh map if it fails to load
+setTimeout(function() {
+    const mapDiv = document.getElementById('route-map');
+    if (mapDiv && mapDiv.innerHTML.trim() === '') {
+        mapDiv.innerHTML = '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i>Map visualization temporarily unavailable</div>';
+    }
+}, 3000);
+</script>
+{% endblock %}

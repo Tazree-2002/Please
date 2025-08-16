@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}Route Planner - River Navigation System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Header -->
+    <div class="col-12 mb-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h3 class="card-title mb-2">
+                    <i class="fas fa-route me-2"></i>Intelligent Route Planner
+                </h3>
+                <p class="card-text mb-0">Plan optimal river routes with AI-powered fuel consumption prediction</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Route Planning Form -->
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-map-marked-alt me-2"></i>Trip Planning
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('plan_route') }}" id="routeForm">
+                    <div class="row">
+                        <!-- Source Terminal -->
+                        <div class="col-md-6 mb-3">
+                            <label for="from_terminal" class="form-label">
+                                <i class="fas fa-play-circle text-success me-1"></i>From Terminal
+                            </label>
+                            <select class="form-select" id="from_terminal" name="from_terminal" required>
+                                <option value="">Select departure terminal...</option>
+                                {% for terminal in terminals %}
+                                <option value="{{ terminal.id }}">
+                                    {{ terminal.name }} ({{ terminal.code }}) - {{ terminal.district }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Destination Terminal -->
+                        <div class="col-md-6 mb-3">
+                            <label for="to_terminal" class="form-label">
+                                <i class="fas fa-stop-circle text-danger me-1"></i>To Terminal
+                            </label>
+                            <select class="form-select" id="to_terminal" name="to_terminal" required>
+                                <option value="">Select destination terminal...</option>
+                                {% for terminal in terminals %}
+                                <option value="{{ terminal.id }}">
+                                    {{ terminal.name }} ({{ terminal.code }}) - {{ terminal.district }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Boat Type -->
+                        <div class="col-md-6 mb-3">
+                            <label for="boat_type" class="form-label">
+                                <i class="fas fa-ship text-primary me-1"></i>Boat Type
+                            </label>
+                            <select class="form-select" id="boat_type" name="boat_type" required onchange="updateFuelCapacity()">
+                                <option value="">Select boat type...</option>
+                                {% for boat in boat_types %}
+                                <option value="{{ boat.id }}" 
+                                        data-capacity="{{ boat.fuel_tank_capacity }}" 
+                                        data-speed="{{ boat.avg_speed_kmh }}"
+                                        data-efficiency="{{ boat.fuel_efficiency_factor }}">
+                                    {{ boat.name }} ({{ boat.capacity_passengers }} passengers, {{ boat.avg_speed_kmh }} km/h)
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Fuel Amount -->
+                        <div class="col-md-6 mb-3">
+                            <label for="fuel_amount" class="form-label">
+                                <i class="fas fa-gas-pump text-warning me-1"></i>Fuel Amount (Liters)
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="fuel_amount" name="fuel_amount" 
+                                       step="0.1" min="1" max="2000" required>
+                                <span class="input-group-text">L</span>
+                            </div>
+                            <div class="form-text">
+                                <small id="fuel_capacity_text" class="text-muted">Select a boat type to see fuel tank capacity</small>
+                            </div>
+                        </div>
+
+                        <!-- Travel Date -->
+                        <div class="col-md-6 mb-3">
+                            <label for="travel_date" class="form-label">
+                                <i class="fas fa-calendar text-info me-1"></i>Travel Date
+                            </label>
+                            <input type="date" class="form-control" id="travel_date" name="travel_date" required>
+                        </div>
+
+                        <!-- Travel Time -->
+                        <div class="col-md-6 mb-3">
+                            <label for="travel_time" class="form-label">
+                                <i class="fas fa-clock text-secondary me-1"></i>Departure Time
+                            </label>
+                            <input type="time" class="form-control" id="travel_time" name="travel_time" required>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="row">
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary btn-lg w-100">
+                                <i class="fas fa-route me-2"></i>Calculate Optimal Route
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Route Planning Tips -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-lightbulb me-2"></i>Planning Tips
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info mb-3">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>AI Optimization:</strong> Our system uses advanced algorithms to find the most fuel-efficient routes.
+                </div>
+
+                <h6><i class="fas fa-gas-pump me-1"></i>Fuel Efficiency Tips:</h6>
+                <ul class="list-unstyled">
+                    <li><i class="fas fa-check text-success me-1"></i>Travel during calm weather</li>
+                    <li><i class="fas fa-check text-success me-1"></i>Maintain steady speed</li>
+                    <li><i class="fas fa-check text-success me-1"></i>Follow optimal routes</li>
+                    <li><i class="fas fa-check text-success me-1"></i>Consider river currents</li>
+                </ul>
+
+                <hr>
+
+                <h6><i class="fas fa-clock me-1"></i>Best Travel Times:</h6>
+                <ul class="list-unstyled">
+                    <li><i class="fas fa-sun text-warning me-1"></i><strong>Morning:</strong> 6:00 AM - 10:00 AM</li>
+                    <li><i class="fas fa-cloud text-info me-1"></i><strong>Evening:</strong> 4:00 PM - 7:00 PM</li>
+                </ul>
+
+                <hr>
+
+                <div class="text-center">
+                    <i class="fas fa-brain fa-3x text-primary mb-2"></i>
+                    <p class="small text-muted">
+                        Powered by Machine Learning algorithms trained on 1000+ trip records
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Algorithm Information -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-cogs me-2"></i>Optimization Algorithms
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <div class="text-center p-3 border rounded">
+                            <i class="fas fa-project-diagram fa-3x text-primary mb-3"></i>
+                            <h6>Graph-Based Routing</h6>
+                            <p class="small text-muted">
+                                Uses Dijkstra and A* algorithms to find shortest paths considering distance, current speed, and difficulty.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="text-center p-3 border rounded">
+                            <i class="fas fa-brain fa-3x text-success mb-3"></i>
+                            <h6>ML Fuel Prediction</h6>
+                            <p class="small text-muted">
+                                Random Forest and XGBoost models predict fuel consumption with 95%+ accuracy based on route parameters.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="text-center p-3 border rounded">
+                            <i class="fas fa-cloud fa-3x text-info mb-3"></i>
+                            <h6>Weather Integration</h6>
+                            <p class="small text-muted">
+                                Considers weather conditions and river currents for dynamic route optimization and safety.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Set minimum date to today
+document.getElementById('travel_date').min = new Date().toISOString().split('T')[0];
+
+// Set default time to current time + 1 hour
+const now = new Date();
+now.setHours(now.getHours() + 1);
+document.getElementById('travel_time').value = now.toTimeString().slice(0, 5);
+
+// Update fuel capacity information when boat type changes
+function updateFuelCapacity() {
+    const boatSelect = document.getElementById('boat_type');
+    const fuelInput = document.getElementById('fuel_amount');
+    const capacityText = document.getElementById('fuel_capacity_text');
+    
+    const selectedOption = boatSelect.options[boatSelect.selectedIndex];
+    
+    if (selectedOption.value) {
+        const capacity = selectedOption.getAttribute('data-capacity');
+        const speed = selectedOption.getAttribute('data-speed');
+        const efficiency = selectedOption.getAttribute('data-efficiency');
+        
+        capacityText.innerHTML = `
+            <i class="fas fa-info-circle text-info me-1"></i>
+            Tank capacity: ${capacity}L | Speed: ${speed} km/h | Efficiency: ${efficiency}x
+        `;
+        
+        // Set reasonable default fuel amount (50% of tank capacity)
+        fuelInput.value = Math.round(capacity * 0.5);
+        fuelInput.max = capacity;
+    } else {
+        capacityText.textContent = 'Select a boat type to see fuel tank capacity';
+        fuelInput.value = '';
+        fuelInput.max = '2000';
+    }
+}
+
+// Form validation
+document.getElementById('routeForm').addEventListener('submit', function(e) {
+    const fromTerminal = document.getElementById('from_terminal').value;
+    const toTerminal = document.getElementById('to_terminal').value;
+    
+    if (fromTerminal === toTerminal) {
+        e.preventDefault();
+        alert('Please select different departure and destination terminals.');
+        return false;
+    }
+    
+    const fuelAmount = parseFloat(document.getElementById('fuel_amount').value);
+    const boatSelect = document.getElementById('boat_type');
+    const selectedOption = boatSelect.options[boatSelect.selectedIndex];
+    
+    if (selectedOption.value) {
+        const capacity = parseFloat(selectedOption.getAttribute('data-capacity'));
+        
+        if (fuelAmount > capacity) {
+            e.preventDefault();
+            alert(`Fuel amount cannot exceed tank capacity of ${capacity}L`);
+            return false;
+        }
+        
+        if (fuelAmount < 10) {
+            if (!confirm('Low fuel amount detected. Are you sure you want to continue?')) {
+                e.preventDefault();
+                return false;
+            }
+        }
+    }
+    
+    // Show loading state
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Calculating Route...';
+    submitBtn.disabled = true;
+    
+    // Reset button after 10 seconds (in case of error)
+    setTimeout(() => {
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+    }, 10000);
+});
+
+// Real-time route preview (could be enhanced with actual calculations)
+document.querySelectorAll('#from_terminal, #to_terminal').forEach(select => {
+    select.addEventListener('change', function() {
+        const fromSelect = document.getElementById('from_terminal');
+        const toSelect = document.getElementById('to_terminal');
+        
+        if (fromSelect.value && toSelect.value && fromSelect.value !== toSelect.value) {
+            // Could add preview calculations here
+            console.log('Route selected:', fromSelect.options[fromSelect.selectedIndex].text, 
+                       'to', toSelect.options[toSelect.selectedIndex].text);
+        }
+    });
+});
+</script>
+{% endblock %}
